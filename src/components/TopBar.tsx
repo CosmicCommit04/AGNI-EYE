@@ -4,6 +4,7 @@ import { IconFlame, IconSatellite, IconVolume, IconVolumeOff, IconWifi } from ".
 interface Props {
   wsLive: boolean;
   feedMode: "BOOT" | "LIVE" | "SIM";
+  feedSource: string;
   stage: number; // 0..4 boot pipeline progression
   alertFlash: boolean;
   muted: boolean;
@@ -14,7 +15,7 @@ interface Props {
 const STAGES = ["Ingest", "Features", "Classify", "Explain", "Alert"];
 const POLL_MS = 15_000;
 
-export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onToggleMute, lastPollTs }: Props) {
+export default function TopBar({ wsLive, feedMode, feedSource, stage, alertFlash, muted, onToggleMute, lastPollTs }: Props) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -97,7 +98,10 @@ export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onT
             <span className="blip" style={{ left: "60%", top: "28%" }} />
           </div>
           <div className="flex flex-col gap-1 font-mono text-[9px] uppercase tracking-wider">
-            <span className="flex items-center gap-1.5">
+            <span
+              className="flex cursor-help items-center gap-1.5"
+              title={feedSource || "Connecting to NASA FIRMS (firms.modaps.eosdis.nasa.gov)…"}
+            >
               <IconSatellite size={10} className={feedMode === "SIM" ? "text-brand2" : "text-brand"} />
               <span className={feedMode === "LIVE" ? "text-ok" : feedMode === "SIM" ? "text-brand2" : "text-dim"}>
                 FIRMS {feedMode === "LIVE" ? "LIVE" : feedMode === "SIM" ? "SIM FEED" : "SYNC…"}

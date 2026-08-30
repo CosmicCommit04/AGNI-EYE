@@ -28,6 +28,7 @@ export default function App() {
   const [focus, setFocus] = useState<FocusReq | null>(null);
   const [wsLive, setWsLive] = useState(false);
   const [feedMode, setFeedMode] = useState<"BOOT" | "LIVE" | "SIM">("BOOT");
+  const [feedSource, setFeedSource] = useState<string>("");
   const [refreshing, setRefreshing] = useState(false);
   const [classFilter, setClassFilter] = useState<Record<FireClass, boolean>>(
     Object.fromEntries(ALL_CLASSES.map((c) => [c, true])) as Record<FireClass, boolean>
@@ -159,12 +160,14 @@ export default function App() {
           setFeedMode("LIVE");
           addLog("FIRMS", `LIVE FEED LOCKED · ${live.hotspots.length} hotspots ingested + classified on insert · dedup on lat/lon/time`);
           addLog("FIRMS", `source · ${live.sourceLabel}`);
+          setFeedSource(live.sourceLabel);
           applyHotspots(live.hotspots);
         } catch (e) {
           if (disposed) return;
           modeRef.current = "SIM";
           setFeedMode("SIM");
           addLog("ERR", `live FIRMS unreachable (${e instanceof Error ? e.message : "network"})`);
+          setFeedSource("cached 72 h /data snapshot (offline fallback)");
           const data = generateHotspots();
           addLog("FIRMS", `offline fallback engaged · cached 72 h pull · ${data.length} hotspots from /data cache`);
           applyHotspots(data);
@@ -447,6 +450,7 @@ export default function App() {
       <TopBar
         wsLive={wsLive}
         feedMode={feedMode}
+        feedSource={feedSource}
         stage={stage}
         alertFlash={alertFlash}
         muted={muted}
