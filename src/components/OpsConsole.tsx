@@ -11,6 +11,8 @@ interface Props {
   onRefresh: () => void;
   refreshing: boolean;
   onAlertClick: (a: AlertMsg) => void;
+  ackedIds: Set<string>;
+  onAck: (id: string) => void;
 }
 
 const TAG_COLOR: Record<LogLine["tag"], string> = {
@@ -25,7 +27,7 @@ const TAG_COLOR: Record<LogLine["tag"], string> = {
 
 const HOURS = 48;
 
-export default function OpsConsole({ logs, alerts, hotspots, onRefresh, refreshing, onAlertClick }: Props) {
+export default function OpsConsole({ logs, alerts, hotspots, onRefresh, refreshing, onAlertClick, ackedIds, onAck }: Props) {
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -142,7 +144,8 @@ export default function OpsConsole({ logs, alerts, hotspots, onRefresh, refreshi
           </div>
           <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest">
             <span className="h-1.5 w-1.5 animate-[blinkdot_1.4s_ease_infinite] rounded-full bg-danger" />
-            <span className="text-danger">{alerts.length} events</span>
+            <span className="text-danger">{alerts.length - ackedIds.size} open</span>
+            {ackedIds.size > 0 && <span className="text-dim">· {ackedIds.size} acked</span>}
           </span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto scroll-slim">
@@ -151,28 +154,65 @@ export default function OpsConsole({ logs, alerts, hotspots, onRefresh, refreshi
               Listening… high-confidence (≥85%) industrial detections will stream here.
             </div>
           ) : (
-            alerts.map((a) => (
-              <button
-                key={a.id}
-                onClick={() => onAlertClick(a)}
-                className="group block w-full border-b border-line/60 px-3 py-2 text-left transition-colors hover:bg-raise/70"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest">
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${a.severity === "critical" ? "bg-danger shadow-[0_0_5px_#ff5d5d]" : "bg-brand shadow-[0_0_5px_#ff9e2c]"}`}
-                    />
-                    <span className={a.severity === "critical" ? "text-danger" : "text-brand2"}>{a.severity}</span>
-                    <span className="text-dim">· {timeHHMMSS(a.ts)}</span>
-                  </span>
-                  <span className="font-mono text-[9px] text-dim opacity-0 transition-opacity group-hover:opacity-100">locate ↗</span>
+            alerts.map((a) => {
+              const acked = ackedIds.has(a.id);
+              return (
+                <div
+                  key={a.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => !acked && onAlertClick(a)}
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && !acked) onAlertClick(a);
+                  }}
+                  className={`group block w-full cursor-pointer border-b border-line/60 px-3 py-2 text-left transition-all hover:bg-raise/70 ${
+                    acked ? "opacity-45" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-widest">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          acked
+                            ? "bg-dim"
+                            : a.severity === "critical"
+                              ? "bg-danger shadow-[0_0_5px_#ff5d5d]"
+                              : "bg-brand shadow-[0_0_5px_#ff9e2c]"
+                        }`}
+                      />
+                      <span className={acked ? "text-dim" : a.severity === "critical" ? "text-danger" : "text-brand2"}>
+                        {acked ? "acked" : a.severity}
+                      </span>
+                      <span className="text-dim">· {timeHHMMSS(a.ts)}</span>
+                    </span>
+                    {acked ? (
+                      <span className="font-mono text-[9px] uppercase tracking-widest text-ok/80">✓ cleared</span>
+                    ) : (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAck(a.id);
+                        }}
+                        className="border border-line2 px-1.5 py-px font-mono text-[8px] uppercase tracking-widest text-dim opacity-0 transition-all hover:border-ok/60 hover:text-ok group-hover:opacity-100"
+                        title="Acknowledge this alert"
+                      >
+                        ack
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    className={`mt-0.5 text-[11.5px] font-medium leading-snug group-hover:text-brand2 ${
+                      acked ? "text-mut line-through decoration-dim" : "text-ink"
+                    }`}
+                  >
+                    {a.title}
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-[9.5px] text-dim">
+                    {a.detail} · conf {(a.confidence * 100).toFixed(0)}%
+                  </div>
                 </div>
-                <div className="mt-0.5 text-[11.5px] font-medium leading-snug text-ink group-hover:text-brand2">{a.title}</div>
-                <div className="mt-0.5 truncate font-mono text-[9.5px] text-dim">
-                  {a.detail} · conf {(a.confidence * 100).toFixed(0)}%
-                </div>
-              </button>
-            ))
+              );
+            })
           )}
         </div>
       </section>

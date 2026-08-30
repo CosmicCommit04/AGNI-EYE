@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AlertMsg, FireClass, Hotspot, LogLine, PersistentSource } from "./lib/types";
-import { generateHotspots, generateTickHotspot, PERSISTENT_SEED } from "./lib/data";
+import { generateHotspots, generateTickHotspot, PERSISTENT_SEED, SECTORS, type Sector } from "./lib/data";
 import { fetchLiveHotspots, HAS_FIRMS_KEY } from "./lib/firmsApi";
 import { isMuted, playAlertChime, setMuted } from "./lib/audio";
 import { ALL_CLASSES, CLASS_COLOR } from "./lib/classifier";
@@ -12,6 +12,7 @@ import Inspector from "./components/Inspector";
 import Leaderboard from "./components/Leaderboard";
 import OpsConsole from "./components/OpsConsole";
 import Ticker from "./components/Ticker";
+import SectorBoard from "./components/SectorBoard";
 import { IconAlert, IconFlame, IconX } from "./components/Icons";
 
 const hotspotKey = (h: Hotspot) => `${h.lat.toFixed(3)}|${h.lng.toFixed(3)}|${h.acqTs}`;
@@ -38,6 +39,9 @@ export default function App() {
   const [splash, setSplash] = useState(true);
   const [muted, setMutedState] = useState(isMuted());
   const [lastPollTs, setLastPollTs] = useState(0);
+  const [fullMap, setFullMap] = useState(false);
+  const [activeSector, setActiveSector] = useState<string | null>(null);
+  const [ackedIds, setAckedIds] = useState<Set<string>>(new Set());
 
   const toggleClass = useCallback((c: FireClass) => {
     setClassFilter((f) => ({ ...f, [c]: !f[c] }));
@@ -291,7 +295,6 @@ export default function App() {
         toggleMute();
         return;
       }
-      if (e.key === "Escape") setSelectedId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -338,6 +341,60 @@ export default function App() {
     },
     [handleFocus]
   );
+
+  const handleAck = useCallback(
+    (id: string) => {
+      setAckedIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+      });
+      addLog("SYS", `alert ${id} acknowledged by operator`);
+    },
+    [addLog]
+  );
+
+  const toggleFull = useCallback(() => {
+    setFullMap((v) => !v);
+    addLog("SYS", "map layout toggled (F)");
+  }, [addLog]);
+
+  const handleSectorSelect = useCallback(
+    (sec: Sector) => {
+      setActiveSector(sec.id);
+      handleFocus(sec.lat, sec.lng, 6.75, "#ff9e2c");
+      addLog("SYS", `sector focus → ${sec.name} (${sec.radiusKm} km watch radius)`);
+    },
+    [handleFocus, addLog]
+  );
+
+  const cycleSector = useCallback(() => {
+    const idx = SECTORS.findIndex((s) => s.id === activeSector);
+    handleSectorSelect(SECTORS[(idx + 1) % SECTORS.length]);
+  }, [activeSector, handleSectorSelect]);
+
+  /* ── view keys: Esc (exit full map / deselect) · F full map · S cycle sectors ── */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (splashRef.current) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (e.key === "Escape") {
+        if (fullMap) setFullMap(false);
+        else setSelectedId(null);
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        toggleFull();
+        return;
+      }
+      if (e.key === "s" || e.key === "S") {
+        cycleSector();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullMap, toggleFull, cycleSector]);
 
   const handleRefresh = useCallback(() => {
     if (refreshing) return;
@@ -404,7 +461,7 @@ export default function App() {
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:flex-row">
-        <div className="h-[56vh] shrink-0 lg:h-auto lg:min-h-0 lg:flex-[7]">
+        <div className={`h-[56vh] shrink-0 lg:h-auto lg:min-h-0 ${fullMap ? "lg:flex-1" : "lg:flex-[7]"}`}>
           <MapPanel
             hotspots={hotspots}
             loading={loading}
@@ -419,9 +476,11 @@ export default function App() {
             showClusters={showClusters}
             onToggleClusters={toggleClusters}
             onLocateCluster={handleLocateCluster}
+            fullMap={fullMap}
+            onToggleFull={toggleFull}
           />
         </div>
-        <div className="flex min-h-0 flex-col gap-2 lg:flex-[3]">
+        <div className={`min-h-0 flex-col gap-2 lg:flex-[3] ${fullMap ? "hidden" : "flex"}`}>
           <div className="min-h-[380px] lg:min-h-0 lg:flex-[11]">
             <Inspector hotspot={selected} persistent={persistent} onFocus={(la, ln) => handleFocus(la, ln, 9)} />
           </div>
@@ -431,7 +490,13 @@ export default function App() {
         </div>
       </main>
 
-      <div className="flex h-48 shrink-0 flex-col px-2 pb-2 max-lg:h-64">
+      {!fullMap && (
+        <div className="px-2 pb-2">
+          <SectorBoard hotspots={hotspots} activeSector={activeSector} onSelect={handleSectorSelect} />
+        </div>
+      )}
+
+      <div className={`shrink-0 flex-col px-2 pb-2 max-lg:h-64 lg:h-48 ${fullMap ? "hidden" : "flex"}`}>
         <OpsConsole
           logs={logs}
           alerts={alerts}
@@ -439,6 +504,8 @@ export default function App() {
           onRefresh={handleRefresh}
           refreshing={refreshing}
           onAlertClick={handleAlertClick}
+          ackedIds={ackedIds}
+          onAck={handleAck}
         />
       </div>
 
@@ -451,6 +518,8 @@ export default function App() {
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">1–5</kbd> filters
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">Z</kbd> zones
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">C</kbd> clusters
+          <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">F</kbd> full map
+          <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">S</kbd> sectors
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">M</kbd> mute
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">ESC</kbd> clear
         </span>

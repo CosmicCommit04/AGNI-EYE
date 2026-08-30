@@ -225,6 +225,24 @@ export const CLASS_FILTER_LABEL: Record<FireClass, string> = {
   "Unknown Anomaly": "Unknown",
 };
 
+/* ── Watch sectors for the risk board ── */
+export interface Sector {
+  id: string;
+  name: string;
+  short: string;
+  lat: number;
+  lng: number;
+  radiusKm: number;
+}
+
+export const SECTORS: Sector[] = [
+  { id: "SEC-A", name: "Punjab–Haryana Agro Belt", short: "Agro NW", lat: 30.1, lng: 75.6, radiusKm: 320 },
+  { id: "SEC-B", name: "Central Mining Belt · JHK–OD–MP", short: "Mining CTR", lat: 22.4, lng: 84.2, radiusKm: 380 },
+  { id: "SEC-C", name: "West Coast Industrial Corridor", short: "Industry W", lat: 21.4, lng: 71.6, radiusKm: 330 },
+  { id: "SEC-D", name: "NE Forest Belt", short: "Forest NE", lat: 26.2, lng: 93.6, radiusKm: 340 },
+  { id: "SEC-E", name: "Deccan Dry Forests", short: "Deccan S", lat: 13.4, lng: 76.4, radiusKm: 320 },
+];
+
 /* ── Live NASA FIRMS CSV row → Hotspot ────────────────────────────────────
    Same feature-engineering + classifier path as the synthetic feed, so
    live and fallback data are classified identically. */

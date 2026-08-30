@@ -29,6 +29,8 @@ interface Props {
   showClusters: boolean;
   onToggleClusters: () => void;
   onLocateCluster: (p: PersistentSource) => void;
+  fullMap: boolean;
+  onToggleFull: () => void;
 }
 
 const WINDOWS = [24, 48, 72] as const;
@@ -54,6 +56,8 @@ export default function MapPanel({
   showClusters,
   onToggleClusters,
   onLocateCluster,
+  fullMap,
+  onToggleFull,
 }: Props) {
   const elRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -312,6 +316,15 @@ export default function MapPanel({
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: showClusters ? "#ffc46b" : "#2a3a50" }} />
             Clusters
+          </button>
+          <button
+            onClick={onToggleFull}
+            className={`hidden items-center gap-1.5 border px-2 py-0.5 uppercase tracking-widest transition-colors lg:flex ${
+              fullMap ? "border-brand/70 bg-brand/15 text-brand2" : "border-line2 text-dim hover:border-brand/50 hover:text-mut"
+            }`}
+            title="Toggle full-map mode (key F)"
+          >
+            {fullMap ? "Exit full" : "Full map"}
           </button>
           <button
             onClick={onToggleZones}
