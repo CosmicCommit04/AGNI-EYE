@@ -130,6 +130,7 @@ export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onT
               <IconWifi size={10} className={wsLive ? "text-ok" : "text-dim"} />
               <span className={wsLive ? "text-ok" : "text-dim"}>WS {wsLive ? "CONNECTED" : "CONNECTING"}</span>
             </span>
+            <OverpassReadout now={now} />
           </div>
         </div>
 
@@ -145,5 +146,57 @@ export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onT
         </div>
       </div>
     </header>
+  );
+}
+
+/* Next satellite overpass over India (approx. equator-crossing local solar time, IST). */
+const PASSES: { sat: string; sensor: string; hh: number; mm: number }[] = [
+  { sat: "NOAA-20", sensor: "VIIRS", hh: 1, mm: 30 },
+  { sat: "TERRA", sensor: "MODIS", hh: 10, mm: 30 },
+  { sat: "AQUA", sensor: "MODIS", hh: 13, mm: 30 },
+  { sat: "SNPP", sensor: "VIIRS", hh: 13, mm: 30 },
+];
+
+function OverpassReadout({ now }: { now: Date }) {
+  const istParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+  const get = (t: string) => Number(istParts.find((p) => p.type === t)?.value ?? 0);
+  const istSec = get("hour") * 3600 + get("minute") * 60 + get("second");
+
+  let best = PASSES[0];
+  let bestDelta = Infinity;
+  for (const p of PASSES) {
+    const passSec = p.hh * 3600 + p.mm * 60;
+    let delta = passSec - istSec;
+    if (delta <= 0) delta += 86400;
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      best = p;
+    }
+  }
+
+  const h = String(Math.floor(bestDelta / 3600)).padStart(2, "0");
+  const m = String(Math.floor((bestDelta % 3600) / 60)).padStart(2, "0");
+  const s = String(bestDelta % 60).padStart(2, "0");
+  const passTime = `${String(best.hh).padStart(2, "0")}:${String(best.mm).padStart(2, "0")}`;
+
+  return (
+    <span
+      className="flex items-center gap-1.5"
+      title="Next MODIS/VIIRS overpass over the Indian sector (approx. equator-crossing local solar time)"
+    >
+      <IconSatellite size={10} className="text-ok" />
+      <span className="text-dim">
+        NEXT PASS <span className="text-mut">{best.sat}</span> {passTime} IST
+      </span>
+      <span className="tabular-nums text-ok">
+        −{h}:{m}:{s}
+      </span>
+    </span>
   );
 }

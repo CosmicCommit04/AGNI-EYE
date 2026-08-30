@@ -105,6 +105,8 @@ export default function App() {
     [addLog]
   );
 
+
+
   /* ── boot sequence ── */
   useEffect(() => {
     const t: ReturnType<typeof setTimeout>[] = [];
@@ -538,9 +540,22 @@ export default function App() {
                 <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-danger">
                   {toast.severity} alert · {timeHHMMSS(toast.ts)}
                 </span>
-                <button onClick={() => setToast(null)} className="text-dim transition-colors hover:text-ink" aria-label="Dismiss alert">
-                  <IconX size={12} />
-                </button>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {ackedIds.has(toast.id) ? (
+                    <span className="font-mono text-[8px] uppercase tracking-widest text-ok">✓ acked</span>
+                  ) : (
+                    <button
+                      onClick={() => handleAck(toast.id)}
+                      className="border border-line2 px-1.5 py-px font-mono text-[8px] uppercase tracking-widest text-mut transition-colors hover:border-ok/60 hover:text-ok"
+                      title="Acknowledge this alert"
+                    >
+                      ack
+                    </button>
+                  )}
+                  <button onClick={() => setToast(null)} className="text-dim transition-colors hover:text-ink" aria-label="Dismiss alert">
+                    <IconX size={12} />
+                  </button>
+                </span>
               </div>
               <button onClick={() => handleAlertClick(toast)} className="mt-1 block w-full text-left">
                 <div className="text-[12px] font-semibold leading-snug text-ink hover:text-brand2">{toast.title}</div>

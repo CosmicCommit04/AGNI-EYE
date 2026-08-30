@@ -147,6 +147,14 @@ export const IconVolume = (p: P) => (
   </svg>
 );
 
+export const IconGauge = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4.5 19a8.5 8.5 0 1 1 15 0" />
+    <path d="m12 14 3.5-5" />
+    <circle cx="12" cy="14.5" r="1.2" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 export const IconVolumeOff = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 9v6h4l5 4V5L8 9H4z" />
