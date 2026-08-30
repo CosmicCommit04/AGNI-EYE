@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Chakra Petch", "IBM Plex Sans", sans-serif;
+  --font-body: "IBM Plex Sans", "Noto Sans Devanagari", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --font-hindi: "Noto Sans Devanagari", "IBM Plex Sans", sans-serif;
+
+  --color-bg: #0a0e14;
+  --color-panel: #10161f;
+  --color-panel2: #141c28;
+  --color-raise: #1a2433;
+  --color-line: #1d2836;
+  --color-line2: #2a3a50;
+  --color-ink: #e9f0f7;
+  --color-mut: #8da2b8;
+  --color-dim: #5c7189;
+
+  --color-brand: #ff9e2c;
+  --color-brand2: #ffc46b;
+  --color-ok: #3ddc97;
+  --color-danger: #ff5d5d;
+
+  --color-ind: #ff6b35;
+  --color-mining: #9f8cff;
+  --color-agri: #ffe066;
+  --color-wild: #f04e45;
+  --color-unk: #7d8fa6;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+body {
+  background:
+    radial-gradient(1100px 500px at 12% 108%, rgba(255, 107, 53, 0.07), transparent 60%),
+    radial-gradient(900px 420px at 88% -8%, rgba(61, 220, 151, 0.05), transparent 55%),
+    radial-gradient(700px 380px at 55% 115%, rgba(159, 140, 255, 0.045), transparent 60%),
+    var(--color-bg);
+}
+
+.dotgrid {
+  background-image: radial-gradient(circle, rgba(141, 162, 184, 0.09) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+}
+
+/* ── corner-ticked panel chrome ─────────────────────────── */
+.corners { position: relative; }
+.corners::before,
+.corners::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  z-index: 5;
+}
+.corners::before {
+  top: -1px; left: -1px;
+  border-top: 1.5px solid rgba(255, 158, 44, 0.65);
+  border-left: 1.5px solid rgba(255, 158, 44, 0.65);
+}
+.corners::after {
+  bottom: -1px; right: -1px;
+  border-bottom: 1.5px solid rgba(255, 158, 44, 0.65);
+  border-right: 1.5px solid rgba(255, 158, 44, 0.65);
+}
+
+/* ── keyframes ──────────────────────────────────────────── */
+@keyframes pulse-ring {
+  0%   { transform: scale(0.5); opacity: 0.9; }
+  80%  { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes blinkdot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes sweep {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes slide-in-r {
+  from { transform: translateX(26px); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+@keyframes rise-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes grow-bar { from { width: 0; } }
+@keyframes toast-life { from { width: 100%; } to { width: 0%; } }
+@keyframes flash-ring {
+  0%   { stroke-opacity: 0.95; fill-opacity: 0.22; }
+  100% { stroke-opacity: 0; fill-opacity: 0; }
+}
+@keyframes scanline {
+  0% { top: -10%; }
+  100% { top: 110%; }
+}
+@keyframes countpop {
+  0% { transform: translateY(4px); opacity: 0.3; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.anim-rise { animation: rise-in 0.35s ease both; }
+.anim-slide-r { animation: slide-in-r 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.anim-pop { animation: countpop 0.4s ease both; }
+
+/* ── hotspot markers (Leaflet divIcons) ─────────────────── */
+.hs-marker { position: relative; background: transparent; border: none; }
+.hs-marker .core {
+  position: absolute; left: 50%; top: 50%;
+  width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+  border-radius: 999px;
+  box-shadow: 0 0 8px 1px currentColor, 0 0 2px rgba(0,0,0,0.8) inset;
+}
+.hs-marker .ring {
+  position: absolute; left: 50%; top: 50%;
+  width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  animation: pulse-ring 2.6s ease-out infinite;
+}
+.hs-marker .ring2 { animation-delay: 1.3s; }
+.hs-marker.big .core { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.hs-marker.big .ring { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.hs-marker.sel .core { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ── leaflet skin ───────────────────────────────────────── */
+.leaflet-container {
+  background: #0b1018;
+  font-family: var(--font-mono);
+  outline: none;
+}
+.leaflet-control-attribution {
+  background: rgba(10, 14, 20, 0.75) !important;
+  color: #5c7189 !important;
+  font-size: 9px !important;
+  font-family: var(--font-mono);
+}
+.leaflet-control-attribution a { color: #8da2b8 !important; }
+.leaflet-bar a {
+  background: #141c28 !important;
+  color: #e9f0f7 !important;
+  border-color: #2a3a50 !important;
+}
+.leaflet-bar a:hover { background: #1a2433 !important; color: #ff9e2c !important; }
+.agni-tip {
+  background: #10161f !important;
+  border: 1px solid #2a3a50 !important;
+  border-left: 3px solid var(--tip-c, #ff9e2c) !important;
+  color: #e9f0f7 !important;
+  font-family: var(--font-mono);
+  font-size: 11px !important;
+  border-radius: 2px !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
+}
+.agni-tip::before { display: none !important; }
+
+/* radar sweep widget */
+.radar {
+  position: relative;
+  border-radius: 999px;
+  border: 1px solid #2a3a50;
+  background:
+    radial-gradient(circle, transparent 0 30%, rgba(61, 220, 151, 0.08) 30.5% 31%, transparent 31.5% 62%, rgba(61, 220, 151, 0.08) 62.5% 63%, transparent 63.5%);
+  overflow: hidden;
+}
+.radar .sweep {
+  position: absolute; inset: 0; border-radius: 999px;
+  background: conic-gradient(from 0deg, rgba(61, 220, 151, 0.5), transparent 70deg);
+  animation: sweep 3.2s linear infinite;
+}
+.radar .blip {
+  position: absolute; width: 3px; height: 3px; border-radius: 999px;
+  background: #3ddc97; box-shadow: 0 0 5px #3ddc97;
+  animation: blinkdot 1.6s ease infinite;
+}
+
+/* thin scrollbars */
+.scroll-slim::-webkit-scrollbar { width: 5px; height: 5px; }
+.scroll-slim::-webkit-scrollbar-track { background: transparent; }
+.scroll-slim::-webkit-scrollbar-thumb { background: #2a3a50; border-radius: 3px; }
+.scroll-slim::-webkit-scrollbar-thumb:hover { background: #3d5474; }
+
+.shap-bar { animation: grow-bar 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.toast-bar { animation: toast-life 6.4s linear both; }
+.agni-flash { animation: flash-ring 1.4s ease-out forwards; }
+
+.scanbox { position: relative; overflow: hidden; }
+.scanbox::after {
+  content: "";
+  position: absolute; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 158, 44, 0.7), transparent);
+  animation: scanline 1.8s linear infinite;
+}
+
+/* replay scrubber */
+.agni-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #2a3a50, #3d5474);
+  outline: none;
+  cursor: pointer;
+}
+.agni-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ff9e2c;
+  border: 2px solid #0a0e14;
+  box-shadow: 0 0 10px rgba(255, 158, 44, 0.85);
+  transition: transform 0.15s ease;
+}
+.agni-range::-webkit-slider-thumb:hover { transform: scale(1.25); }
+.agni-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ff9e2c;
+  border: 2px solid #0a0e14;
+  box-shadow: 0 0 10px rgba(255, 158, 44, 0.85);
+}
+.agni-range:disabled { opacity: 0.45; cursor: default; }
