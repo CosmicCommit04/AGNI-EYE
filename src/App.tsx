@@ -31,6 +31,7 @@ export default function App() {
     Object.fromEntries(ALL_CLASSES.map((c) => [c, true])) as Record<FireClass, boolean>
   );
   const [showZones, setShowZones] = useState(true);
+  const [showClusters, setShowClusters] = useState(true);
   const [stage, setStage] = useState(0);
   const [alertFlash, setAlertFlash] = useState(false);
   const [splash, setSplash] = useState(true);
@@ -40,6 +41,7 @@ export default function App() {
     setClassFilter((f) => ({ ...f, [c]: !f[c] }));
   }, []);
   const toggleZones = useCallback(() => setShowZones((v) => !v), []);
+  const toggleClusters = useCallback(() => setShowClusters((v) => !v), []);
 
   const logSeq = useRef(0);
   const alertSeq = useRef(0);
@@ -278,11 +280,15 @@ export default function App() {
         toggleZones();
         return;
       }
+      if (e.key === "c" || e.key === "C") {
+        toggleClusters();
+        return;
+      }
       if (e.key === "Escape") setSelectedId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleClass, toggleZones]);
+  }, [toggleClass, toggleZones, toggleClusters]);
 
   const handleSelect = useCallback((id: string) => setSelectedId(id), []);
   const handleFocus = useCallback((lat: number, lng: number, zoom?: number, color?: string) => {
@@ -371,6 +377,10 @@ export default function App() {
             onToggleClass={toggleClass}
             showZones={showZones}
             onToggleZones={toggleZones}
+            persistent={persistent}
+            showClusters={showClusters}
+            onToggleClusters={toggleClusters}
+            onLocateCluster={handleLocateCluster}
           />
         </div>
         <div className="flex min-h-0 flex-col gap-2 lg:flex-[3]">
@@ -402,6 +412,7 @@ export default function App() {
         <span className="hidden shrink-0 items-center gap-1.5 lg:flex">
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">1–5</kbd> filters
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">Z</kbd> zones
+          <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">C</kbd> clusters
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">ESC</kbd> clear
         </span>
         <span className="shrink-0 text-mut">AGNI-EYE v0.9.4</span>

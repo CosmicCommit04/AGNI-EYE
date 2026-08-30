@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { FireClass, Hotspot, ZoneType } from "../lib/types";
+import type { FireClass, Hotspot, PersistentSource, ZoneType } from "../lib/types";
 import { ALL_CLASSES, CLASS_COLOR, CLASS_KEY } from "../lib/classifier";
 import { CLASS_FILTER_LABEL, ZONES } from "../lib/data";
 import { timeHHMMSS } from "../lib/geo";
-import { IconClock } from "./Icons";
+import { IconClock, IconDownload } from "./Icons";
 
 export interface FocusReq {
   lat: number;
@@ -25,6 +25,10 @@ interface Props {
   onToggleClass: (c: FireClass) => void;
   showZones: boolean;
   onToggleZones: () => void;
+  persistent: PersistentSource[];
+  showClusters: boolean;
+  onToggleClusters: () => void;
+  onLocateCluster: (p: PersistentSource) => void;
 }
 
 const WINDOWS = [24, 48, 72] as const;
@@ -46,11 +50,16 @@ export default function MapPanel({
   onToggleClass,
   showZones,
   onToggleZones,
+  persistent,
+  showClusters,
+  onToggleClusters,
+  onLocateCluster,
 }: Props) {
   const elRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const groupsRef = useRef<Record<FireClass, L.LayerGroup> | null>(null);
   const zoneLayerRef = useRef<L.LayerGroup | null>(null);
+  const clusterLayerRef = useRef<L.LayerGroup | null>(null);
 
   const [windowH, setWindowH] = useState<number>(72);
   const [coords, setCoords] = useState({ lat: 22.4, lng: 79.8, zoom: 5.1 });
@@ -91,6 +100,7 @@ export default function MapPanel({
     });
     groupsRef.current = groups;
     zoneLayerRef.current = L.layerGroup().addTo(map);
+    clusterLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
     const upd = () => {
@@ -106,8 +116,45 @@ export default function MapPanel({
       mapRef.current = null;
       groupsRef.current = null;
       zoneLayerRef.current = null;
+      clusterLayerRef.current = null;
     };
   }, []);
+
+  /* ── DBSCAN persistent-cluster overlay ── */
+  useEffect(() => {
+    const layer = clusterLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (!showClusters) return;
+
+    persistent.forEach((p) => {
+      const color = ZONE_COLOR[p.zoneType];
+      const circle = L.circle([p.lat, p.lng], {
+        radius: 1600 + Math.min(2400, p.occurrenceCount * 9),
+        color,
+        weight: 1.2,
+        dashArray: "6 4",
+        opacity: 0.55,
+        fillColor: color,
+        fillOpacity: 0.05,
+      });
+      circle.bindTooltip(
+        `<div style="font-weight:600">${p.name}</div><div style="color:#8da2b8">${p.occurrenceCount} detections · ${p.daysPersisting} d persisting · click to locate</div>`,
+        { className: "agni-tip", direction: "top", opacity: 1 }
+      );
+      circle.on("click", () => onLocateCluster(p));
+      circle.addTo(layer);
+
+      L.marker([p.lat, p.lng], {
+        interactive: false,
+        icon: L.divIcon({
+          className: "",
+          html: `<div style="transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;background:rgba(16,22,31,0.92);border:1px solid ${color};padding:2px 7px;font:600 9px 'IBM Plex Mono',monospace;color:${color};letter-spacing:0.08em;white-space:nowrap;box-shadow:0 0 12px ${color}44;pointer-events:none"><span style="width:5px;height:5px;border-radius:99px;background:${color};box-shadow:0 0 6px ${color}"></span>${p.clusterId} · ${p.occurrenceCount}</div>`,
+          iconSize: [0, 0],
+        }),
+      }).addTo(layer);
+    });
+  }, [showClusters, persistent, onLocateCluster]);
 
   /* ── OSM industrial-zone overlay ── */
   useEffect(() => {
@@ -139,6 +186,15 @@ export default function MapPanel({
     });
   }, [showZones]);
 
+  /* Render cap: keep the map fluid on large live pulls — prioritise
+     alert-eligible and most recent detections; header shows rendered/total. */
+  const renderList = useMemo(() => {
+    if (inWindow.length <= 420) return inWindow;
+    return [...inWindow]
+      .sort((a, b) => Number(b.cls.alertEligible) - Number(a.cls.alertEligible) || b.acqTs - a.acqTs)
+      .slice(0, 420);
+  }, [inWindow]);
+
   /* ── markers ── */
   useEffect(() => {
     const groups = groupsRef.current;
@@ -146,7 +202,7 @@ export default function MapPanel({
 
     ALL_CLASSES.forEach((c) => groups[c].clearLayers());
 
-    inWindow.forEach((h) => {
+    renderList.forEach((h) => {
       const cls = h.cls.predictedClass;
       if (!classFilter[cls]) return;
       const color = CLASS_COLOR[cls];
@@ -169,7 +225,7 @@ export default function MapPanel({
       m.on("click", () => onSelect(h.id));
       groups[cls].addLayer(m);
     });
-  }, [inWindow, classFilter, selectedId, onSelect]);
+  }, [renderList, classFilter, selectedId, onSelect]);
 
   /* ── fly-to + flash ring ── */
   useEffect(() => {
@@ -191,6 +247,40 @@ export default function MapPanel({
 
   const visible = ALL_CLASSES.filter((c) => classFilter[c]).reduce((a, c) => a + counts[c], 0);
 
+  /* ── GeoJSON export of the hotspots in the active window ── */
+  const exportGeoJson = () => {
+    const fc = {
+      type: "FeatureCollection",
+      features: inWindow.map((h) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [h.lng, h.lat] },
+        properties: {
+          id: h.id,
+          predicted_class: h.cls.predictedClass,
+          confidence: +h.cls.confidence.toFixed(3),
+          frp_mw: +h.frpMw.toFixed(1),
+          brightness_k: +h.brightnessK.toFixed(1),
+          acq_utc: new Date(h.acqTs).toISOString(),
+          instrument: h.instrument,
+          day_night: h.dayNight,
+          persistence_days: h.persistenceDays,
+          nearest_industrial_zone: h.nearestZone,
+          distance_to_industrial_m: Math.round(h.distIndustrialM),
+        },
+      })),
+    };
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const blob = new Blob([JSON.stringify(fc)], { type: "application/geo+json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `agni-eye-hotspots-${stamp}.geojson`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+
   return (
     <section className="corners flex h-full min-h-0 flex-col border border-line bg-panel">
       <header className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-line px-3">
@@ -202,9 +292,27 @@ export default function MapPanel({
         </div>
         <div className="flex shrink-0 items-center gap-3 font-mono text-[10px] text-dim">
           <RecClock />
-          <span className="hidden tabular-nums md:inline">
+          <span className="hidden tabular-nums xl:inline">
             CTR <span className="text-mut">{coords.lat.toFixed(2)}°N {coords.lng.toFixed(2)}°E</span> · Z{coords.zoom.toFixed(1)}
           </span>
+          <button
+            onClick={exportGeoJson}
+            className="hidden items-center gap-1.5 border border-line2 px-2 py-0.5 uppercase tracking-widest transition-colors hover:border-brand/60 hover:text-brand2 md:flex"
+            title="Export hotspots in the active window as GeoJSON"
+          >
+            <IconDownload size={10} />
+            GeoJSON
+          </button>
+          <button
+            onClick={onToggleClusters}
+            className={`flex items-center gap-1.5 border px-2 py-0.5 uppercase tracking-widest transition-colors ${
+              showClusters ? "border-brand/60 text-brand2 hover:border-brand" : "border-line2 text-dim hover:text-mut"
+            }`}
+            title="Toggle DBSCAN persistent-cluster overlay (key C)"
+          >
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: showClusters ? "#ffc46b" : "#2a3a50" }} />
+            Clusters
+          </button>
           <button
             onClick={onToggleZones}
             className={`flex items-center gap-1.5 border px-2 py-0.5 uppercase tracking-widest transition-colors ${
