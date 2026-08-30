@@ -11,6 +11,7 @@ import MapPanel, { type FocusReq } from "./components/MapPanel";
 import Inspector from "./components/Inspector";
 import Leaderboard from "./components/Leaderboard";
 import OpsConsole from "./components/OpsConsole";
+import Ticker from "./components/Ticker";
 import { IconAlert, IconFlame, IconX } from "./components/Icons";
 
 const hotspotKey = (h: Hotspot) => `${h.lat.toFixed(3)}|${h.lng.toFixed(3)}|${h.acqTs}`;
@@ -36,6 +37,7 @@ export default function App() {
   const [alertFlash, setAlertFlash] = useState(false);
   const [splash, setSplash] = useState(true);
   const [muted, setMutedState] = useState(isMuted());
+  const [lastPollTs, setLastPollTs] = useState(0);
 
   const toggleClass = useCallback((c: FireClass) => {
     setClassFilter((f) => ({ ...f, [c]: !f[c] }));
@@ -167,6 +169,7 @@ export default function App() {
     /* ── FIRMS poll every ~15 s (live re-pull every ~5 min, sim ticks otherwise) ── */
     const poll = setInterval(() => {
       tickRef.current++;
+      setLastPollTs(Date.now());
 
       if (modeRef.current === "LIVE") {
         if (tickRef.current % 20 !== 0) return; // ≈ every 5 min — respect NASA rate limits
@@ -284,11 +287,15 @@ export default function App() {
         toggleClusters();
         return;
       }
+      if (e.key === "m" || e.key === "M") {
+        toggleMute();
+        return;
+      }
       if (e.key === "Escape") setSelectedId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleClass, toggleZones, toggleClusters]);
+  }, [toggleClass, toggleZones, toggleClusters, toggleMute]);
 
   const handleSelect = useCallback((id: string) => setSelectedId(id), []);
   const handleFocus = useCallback((lat: number, lng: number, zoom?: number, color?: string) => {
@@ -299,6 +306,26 @@ export default function App() {
     (p: PersistentSource) => {
       handleFocus(p.lat, p.lng, 9.5, CLASS_COLOR["Mining Thermal Source"]);
       addLog("SYS", `operator locate → ${p.clusterId} (${p.occurrenceCount} recurrences)`);
+      // lock the nearest recent detection inside the cluster as the inspector target
+      let best: Hotspot | null = null;
+      let bestD = Infinity;
+      for (const h of hotspotsRef.current) {
+        const d = Math.hypot((h.lat - p.lat) * 111, (h.lng - p.lng) * 96);
+        if (d < 6 && d < bestD) {
+          bestD = d;
+          best = h;
+        }
+      }
+      if (best) setSelectedId(best.id);
+    },
+    [handleFocus, addLog]
+  );
+
+  const handleLocateHotspot = useCallback(
+    (h: Hotspot) => {
+      setSelectedId(h.id);
+      handleFocus(h.lat, h.lng, 8.5, CLASS_COLOR[h.cls.predictedClass]);
+      addLog("SYS", `sit-digest locate → ${h.id} (${h.cls.predictedClass})`);
     },
     [handleFocus, addLog]
   );
@@ -334,7 +361,10 @@ export default function App() {
           }
         })
         .catch(() => addLog("ERR", "manual poll failed · retaining last snapshot"))
-        .finally(() => setRefreshing(false));
+        .finally(() => {
+          setRefreshing(false);
+          setLastPollTs(Date.now());
+        });
       return;
     }
 
@@ -362,8 +392,16 @@ export default function App() {
         alertFlash={alertFlash}
         muted={muted}
         onToggleMute={toggleMute}
+        lastPollTs={lastPollTs}
       />
       <StatsStrip hotspots={hotspots} persistent={persistent} alertCount={alerts.length} />
+      <Ticker
+        hotspots={hotspots}
+        persistent={persistent}
+        feedMode={feedMode}
+        onLocateHotspot={handleLocateHotspot}
+        onLocateCluster={handleLocateCluster}
+      />
 
       <main className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:flex-row">
         <div className="h-[56vh] shrink-0 lg:h-auto lg:min-h-0 lg:flex-[7]">
@@ -413,6 +451,7 @@ export default function App() {
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">1–5</kbd> filters
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">Z</kbd> zones
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">C</kbd> clusters
+          <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">M</kbd> mute
           <kbd className="border border-line2 px-1 py-px text-[8px] text-mut">ESC</kbd> clear
         </span>
         <span className="shrink-0 text-mut">AGNI-EYE v0.9.4</span>

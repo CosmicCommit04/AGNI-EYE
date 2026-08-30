@@ -8,11 +8,13 @@ interface Props {
   alertFlash: boolean;
   muted: boolean;
   onToggleMute: () => void;
+  lastPollTs: number;
 }
 
 const STAGES = ["Ingest", "Features", "Classify", "Explain", "Alert"];
+const POLL_MS = 15_000;
 
-export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onToggleMute }: Props) {
+export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onToggleMute, lastPollTs }: Props) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -101,6 +103,29 @@ export default function TopBar({ wsLive, feedMode, stage, alertFlash, muted, onT
                 FIRMS {feedMode === "LIVE" ? "LIVE" : feedMode === "SIM" ? "SIM FEED" : "SYNC…"}
               </span>
             </span>
+            {lastPollTs > 0 && (
+              <span className="flex items-center gap-1.5 text-dim">
+                <span className="inline-block h-2.5 w-2.5">
+                  <svg viewBox="0 0 10 10" className="h-full w-full">
+                    <circle cx="5" cy="5" r="4" fill="none" stroke="#2a3a50" strokeWidth="1.5" />
+                    <circle
+                      cx="5"
+                      cy="5"
+                      r="4"
+                      fill="none"
+                      stroke={feedMode === "LIVE" ? "#3ddc97" : "#ff9e2c"}
+                      strokeWidth="1.5"
+                      strokeDasharray={`${(Math.max(0, POLL_MS - (now.getTime() - lastPollTs)) / POLL_MS) * 25.13} 25.13`}
+                      strokeLinecap="round"
+                      transform="rotate(-90 5 5)"
+                    />
+                  </svg>
+                </span>
+                <span className="tabular-nums">
+                  NEXT POLL {String(Math.max(0, Math.ceil((POLL_MS - (now.getTime() - lastPollTs)) / 1000))).padStart(2, "0")}s
+                </span>
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <IconWifi size={10} className={wsLive ? "text-ok" : "text-dim"} />
               <span className={wsLive ? "text-ok" : "text-dim"}>WS {wsLive ? "CONNECTED" : "CONNECTING"}</span>
