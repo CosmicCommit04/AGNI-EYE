@@ -128,6 +128,18 @@ export const IconBolt = (p: P) => (
   </svg>
 );
 
+export const IconPlay = (p: P) => (
+  <svg {...base(p)} stroke="none" fill="currentColor">
+    <path d="M7 4.5v15l13-7.5-13-7.5z" />
+  </svg>
+);
+
+export const IconPause = (p: P) => (
+  <svg {...base(p)} stroke="none" fill="currentColor">
+    <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+  </svg>
+);
+
 export const IconVolume = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 9v6h4l5 4V5L8 9H4z" />

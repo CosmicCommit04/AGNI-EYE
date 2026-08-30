@@ -5,7 +5,7 @@ import type { FireClass, Hotspot, PersistentSource, ZoneType } from "../lib/type
 import { ALL_CLASSES, CLASS_COLOR, CLASS_KEY } from "../lib/classifier";
 import { CLASS_FILTER_LABEL, ZONES } from "../lib/data";
 import { timeHHMMSS } from "../lib/geo";
-import { IconClock, IconDownload } from "./Icons";
+import { IconClock, IconDownload, IconPause, IconPlay } from "./Icons";
 
 export interface FocusReq {
   lat: number;
@@ -68,10 +68,35 @@ export default function MapPanel({
   const [windowH, setWindowH] = useState<number>(72);
   const [coords, setCoords] = useState({ lat: 22.4, lng: 79.8, zoom: 5.1 });
 
-  const inWindow = useMemo(
-    () => hotspots.filter((h) => Date.now() - h.acqTs <= windowH * 3600_000),
-    [hotspots, windowH]
-  );
+  /* ── 72-h replay transport ── */
+  const REPLAY_SPAN = 72 * 3600_000;
+  const [asOf, setAsOf] = useState<number | null>(null); // null = live
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!playing) return;
+    const step = REPLAY_SPAN * 0.006; // ≈ 26 min of feed per tick
+    const iv = setInterval(() => {
+      setAsOf((prev) => {
+        const next = (prev ?? Date.now() - REPLAY_SPAN) + step;
+        if (next >= Date.now()) {
+          setPlaying(false);
+          return null; // playback finished → snap back to live
+        }
+        return next;
+      });
+    }, 120);
+    return () => clearInterval(iv);
+  }, [playing]);
+
+  const replaying = asOf !== null;
+
+  const inWindow = useMemo(() => {
+    if (asOf !== null) {
+      return hotspots.filter((h) => h.acqTs <= asOf && h.acqTs > asOf - windowH * 3600_000);
+    }
+    return hotspots.filter((h) => Date.now() - h.acqTs <= windowH * 3600_000);
+  }, [hotspots, windowH, asOf]);
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(ALL_CLASSES.map((k) => [k, 0])) as Record<FireClass, number>;
@@ -342,6 +367,27 @@ export default function MapPanel({
         </div>
       </header>
 
+      {/* 72-h replay transport */}
+      <ReplayBar
+        playing={playing}
+        asOf={asOf}
+        onTogglePlay={() => {
+          if (playing) setPlaying(false);
+          else {
+            setAsOf((a) => a ?? Date.now() - REPLAY_SPAN);
+            setPlaying(true);
+          }
+        }}
+        onScrub={(v) => {
+          setPlaying(false);
+          setAsOf(Date.now() - REPLAY_SPAN + (v / 1000) * REPLAY_SPAN);
+        }}
+        onGoLive={() => {
+          setPlaying(false);
+          setAsOf(null);
+        }}
+      />
+
       <div className="relative min-h-0 flex-1">
         <div ref={elRef} className="absolute inset-0" />
 
@@ -447,5 +493,79 @@ function RecClock() {
       <span className="font-mono text-[8.5px] uppercase tracking-widest text-danger">REC</span>
       <span className="font-mono text-[10px] text-mut">{timeHHMMSS(now)}</span>
     </span>
+  );
+}
+
+function ReplayBar({
+  playing,
+  asOf,
+  onTogglePlay,
+  onScrub,
+  onGoLive,
+}: {
+  playing: boolean;
+  asOf: number | null;
+  onTogglePlay: () => void;
+  onScrub: (v: number) => void;
+  onGoLive: () => void;
+}) {
+  const SPAN = 72 * 3600_000;
+  const now = Date.now();
+  const live = asOf === null;
+  const pos = live ? 1000 : Math.round(((asOf - (now - SPAN)) / SPAN) * 1000);
+
+  const stamp = asOf
+    ? new Date(asOf).toLocaleString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "";
+
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-3 border-b border-line bg-panel2/70 px-3">
+      <button
+        onClick={onTogglePlay}
+        className={`flex h-5 w-5 shrink-0 items-center justify-center border transition-all active:scale-90 ${
+          playing
+            ? "border-brand bg-brand/20 text-brand2 shadow-[0_0_8px_rgba(255,158,44,0.4)]"
+            : "border-line2 text-mut hover:border-brand/60 hover:text-brand2"
+        }`}
+        title={playing ? "Pause replay" : "Play 72-h replay"}
+      >
+        {playing ? <IconPause size={9} /> : <IconPlay size={9} />}
+      </button>
+
+      <span className="hidden w-10 shrink-0 font-mono text-[8.5px] uppercase tracking-widest text-dim md:inline">
+        {live ? "LIVE" : "REPLAY"}
+      </span>
+
+      <input
+        type="range"
+        min={0}
+        max={1000}
+        value={pos}
+        disabled={playing}
+        onChange={(e) => onScrub(Number(e.target.value))}
+        className="agni-range min-w-0 flex-1"
+        aria-label="Replay timeline"
+      />
+
+      <span className={`shrink-0 font-mono text-[10px] tabular-nums ${live ? "text-ok" : "text-brand2"}`}>
+        {live ? "● NOW" : stamp}
+      </span>
+
+      {!live && (
+        <button
+          onClick={onGoLive}
+          className="shrink-0 border border-ok/50 bg-ok/10 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-widest text-ok transition-all hover:bg-ok hover:text-bg active:scale-95"
+          title="Return to live feed"
+        >
+          ⟳ Live
+        </button>
+      )}
+    </div>
   );
 }

@@ -200,3 +200,35 @@ body {
   background: linear-gradient(90deg, transparent, rgba(255, 158, 44, 0.7), transparent);
   animation: scanline 1.8s linear infinite;
 }
+
+/* replay scrubber */
+.agni-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #2a3a50, #3d5474);
+  outline: none;
+  cursor: pointer;
+}
+.agni-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ff9e2c;
+  border: 2px solid #0a0e14;
+  box-shadow: 0 0 10px rgba(255, 158, 44, 0.85);
+  transition: transform 0.15s ease;
+}
+.agni-range::-webkit-slider-thumb:hover { transform: scale(1.25); }
+.agni-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #ff9e2c;
+  border: 2px solid #0a0e14;
+  box-shadow: 0 0 10px rgba(255, 158, 44, 0.85);
+}
+.agni-range:disabled { opacity: 0.45; cursor: default; }
