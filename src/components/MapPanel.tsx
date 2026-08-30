@@ -377,21 +377,30 @@ export default function MapPanel({
         </div>
 
         {/* legend */}
-        <div className="absolute bottom-6 left-3 z-[1001] border border-line bg-panel/90 px-3 py-2 backdrop-blur-sm">
+        <div className="absolute bottom-6 left-3 z-[1001] max-w-[210px] border border-line bg-panel/90 px-3 py-2 backdrop-blur-sm">
           <div className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-dim">Predicted class</div>
-          <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             {ALL_CLASSES.map((c) => (
-              <div key={c} className="flex items-center gap-2 font-mono text-[10px] text-mut">
-                <span className="h-2 w-2 rounded-full" style={{ background: CLASS_COLOR[c], boxShadow: `0 0 5px ${CLASS_COLOR[c]}` }} />
-                <span>{CLASS_KEY[c]}</span>
-                <span className="text-dim">{c}</span>
+              <div key={c} className="flex items-center gap-1.5 font-mono text-[9.5px] text-mut">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CLASS_COLOR[c], boxShadow: `0 0 5px ${CLASS_COLOR[c]}` }} />
+                <span title={c}>{CLASS_KEY[c]}</span>
               </div>
             ))}
-            <div className="mt-1 flex items-center gap-2 border-t border-line pt-1.5 font-mono text-[9px] text-dim">
-              <span className="inline-block h-3 w-3 rounded-full border border-mut/50" />
-              double ring = persistent source (≥8 d)
+            <div className="flex items-center gap-1.5 font-mono text-[9px] text-dim">
+              <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-mut/60" />
+              <span>2× ring = persist.</span>
             </div>
           </div>
+          {showZones && (
+            <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line pt-1.5">
+              {(Object.keys(ZONE_COLOR) as ZoneType[]).map((t) => (
+                <div key={t} className="flex items-center gap-1.5 font-mono text-[9px] text-dim">
+                  <span className="inline-block h-[6px] w-[6px] shrink-0 rotate-45 border" style={{ borderColor: ZONE_COLOR[t], background: `${ZONE_COLOR[t]}22` }} />
+                  {t}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* loading veil */}
